@@ -202,6 +202,13 @@
       </section>
 
       <section class="panel">
+        <section class="panel" id="heutepanel" style="display:none">
+        <h2><b>▸</b> Heute</h2>
+        <div id="heuteliste"></div>
+        <div class="chatrow" style="margin-top:10px">
+          <button id="planbtn" style="flex:1">Tag planen</button>
+        </div>
+      </section>
         <h2><b>03</b> · Dialog</h2>
         <div id="keybox" style="display:none;margin-bottom:12px;padding:10px;border:1px solid var(--line);border-radius:3px;background:var(--panel2)">
           <p style="font-size:12px;color:var(--dim);margin-bottom:8px">
@@ -555,7 +562,53 @@ document.getElementById('notizbtn').onclick = notizAdd;
 document.getElementById('notizeingabe').addEventListener('keydown', e=>{
   if(e.key==='Enter') notizAdd();
 });
+/* ============ Termine vom Widget ============ */
+let heuteTermine = [];
+(function ladeTermine(){
+  try{
+    const roh = new URLSearchParams(location.search).get('t');
+    if(!roh) return;
+    const daten = JSON.parse(roh);
+    if(!Array.isArray(daten) || !daten.length) return;
+    heuteTermine = daten;
+    const liste = document.getElementById('heuteliste');
+    daten.forEach(eintrag=>{
+      const d = document.createElement('div');
+      d.className = 'kv';
+      const k = document.createElement('span'); k.className = 'k';
+      const v = document.createElement('span'); v.className = 'v';
+      k.textContent = eintrag[0] + '–' + eintrag[1];
+      v.textContent = eintrag[2];
+      d.append(k, v);
+      liste.appendChild(d);
+    });
+    document.getElementById('heutepanel').style.display = 'block';
+  }catch(e){}
+})();
 
+document.getElementById('planbtn').onclick = async function(){
+  if(!heuteTermine.length) return;
+  this.disabled = true; this.textContent = 'Plane…';
+  setZustand('denkt nach');
+  const liste = heuteTermine.map(e => e[0]+'–'+e[1]+'  '+e[2]).join('\n');
+  const uhrzeit = new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'});
+  try{
+    const antwort = await claude(
+      [{role:'user', content:
+        'Es ist '+uhrzeit+'. Das sind meine Termine heute:\n\n'+liste+
+        '\n\nPlane meinen restlichen Tag: Wo sind freie Fenster, wo wird es eng, ' +
+        'worauf sollte ich achten? Kurz und konkret, keine Listen.'}],
+      'Du bist J.A.R.V.I.S. und planst Maliks Tag auf Deutsch. ' +
+      'Knapp und praktisch, höchstens sechs Sätze, kein Markdown.');
+    zeile('jarvis', antwort);
+    setZustand('bereit');
+    sprich(antwort);
+  }catch(err){
+    zeile('info','Tagesplanung fehlgeschlagen: '+err.message);
+    setZustand('bereit');
+  }
+  this.disabled = false; this.textContent = 'Tag planen';
+};
 /* ============ Start ============ */
 zeigeKeybox();
   /* ============ Umschreiben ============ */
