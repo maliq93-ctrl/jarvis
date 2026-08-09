@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="de">
+<html lang="de"> 
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -245,6 +245,25 @@
           <button id="notizbtn">+</button>
         </div>
         <p class="hinweis">Notizen leben nur in dieser Sitzung (kein Speicher im Browser).</p>
+      </section>
+      <section class="panel">
+        <h2><b>06</b> · Umschreiben</h2>
+        <textarea id="umtext" placeholder="Text oder Mail hier einfügen…"></textarea>
+        <div class="toggles" style="margin-top:8px">
+          <button class="ton aktiv" data-ton="sachlich">Sachlich</button>
+          <button class="ton" data-ton="freundlich">Freundlich</button>
+          <button class="ton" data-ton="kurz">Kürzer</button>
+          <button class="ton" data-ton="foermlich">Förmlich</button>
+        </div>
+        <div class="chatrow" style="margin-top:8px">
+          <button id="umbtn" style="flex:1">Umschreiben</button>
+        </div>
+        <div id="umergebnis" style="display:none;margin-top:10px">
+          <div id="umausgabe" style="background:var(--panel2);border:1px solid var(--line);border-radius:3px;padding:10px;font-size:13px;white-space:pre-wrap"></div>
+          <div class="chatrow" style="margin-top:8px">
+            <button id="umkopieren" style="flex:1">Kopieren</button>
+          </div>
+        </div>
       </section>
     </div>
 
@@ -539,6 +558,51 @@ document.getElementById('notizeingabe').addEventListener('keydown', e=>{
 
 /* ============ Start ============ */
 zeigeKeybox();
+  /* ============ Umschreiben ============ */
+let tonfall = 'sachlich';
+const TONFAELLE = {
+  sachlich:   'Schreibe den Text sachlich und klar um. Keine Floskeln, keine Füllwörter.',
+  freundlich: 'Schreibe den Text freundlich und zugewandt um, ohne anbiedernd zu wirken.',
+  kurz:       'Kürze den Text deutlich, ohne dass eine wichtige Information verloren geht.',
+  foermlich:  'Schreibe den Text förmlich und geschäftlich um, mit passender Anrede und Grußformel.'
+};
+document.querySelectorAll('.ton').forEach(b=>{
+  b.onclick = ()=>{
+    document.querySelectorAll('.ton').forEach(x=>x.classList.remove('aktiv'));
+    b.classList.add('aktiv');
+    tonfall = b.dataset.ton;
+  };
+});
+document.getElementById('umbtn').onclick = async function(){
+  const t = document.getElementById('umtext').value.trim();
+  if(!t){ zeile('info','Umschreiben: erst Text einfügen.'); return; }
+  this.disabled = true; this.textContent = 'Arbeite…';
+  setZustand('denkt nach');
+  try{
+    const antwort = await claude(
+      [{role:'user', content:
+        TONFAELLE[tonfall] +
+        '\n\nGib nur den umgeschriebenen Text zurück, ohne Kommentar davor oder danach:\n\n' + t}],
+      'Du bist J.A.R.V.I.S. und überarbeitest Texte auf Deutsch. ' +
+      'Behalte Inhalt und Aussage bei, ändere nur Ton und Form.');
+    document.getElementById('umausgabe').textContent = antwort;
+    document.getElementById('umergebnis').style.display = 'block';
+    setZustand('bereit');
+  }catch(err){
+    zeile('info','Umschreiben fehlgeschlagen: '+err.message);
+    setZustand('bereit');
+  }
+  this.disabled = false; this.textContent = 'Umschreiben';
+};
+document.getElementById('umkopieren').onclick = async function(){
+  try{
+    await navigator.clipboard.writeText(document.getElementById('umausgabe').textContent);
+    this.textContent = 'Kopiert';
+  }catch(e){
+    this.textContent = 'Bitte von Hand markieren';
+  }
+  setTimeout(()=>{ this.textContent = 'Kopieren'; }, 1800);
+};
 </script>
 </body>
 </html>
